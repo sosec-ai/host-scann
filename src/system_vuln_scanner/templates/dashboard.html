@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HostScan Console — Local assessment</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --sidebar-bg: #23272f;
+      --sidebar-hover: #2d333d;
+      --sidebar-active: #1a1d24;
+      --accent-green: #00a14c;
+      --header-border: #d9dee6;
+      --page-bg: #eef1f5;
+      --card-bg: #fff;
+      --text: #1c2430;
+      --muted: #5c6b7d;
+      --critical: #c0392b;
+      --high: #e67e22;
+      --medium: #f39c12;
+      --low: #3498db;
+      --info: #7f8c8d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "IBM Plex Sans", system-ui, sans-serif;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--page-bg);
+      min-height: 100vh;
+    }
+    .app { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 220px;
+      flex-shrink: 0;
+      background: var(--sidebar-bg);
+      color: #e8eaed;
+      display: flex;
+      flex-direction: column;
+    }
+    .sidebar-brand {
+      padding: 14px 16px;
+      font-weight: 600;
+      font-size: 15px;
+      border-bottom: 1px solid #363b45;
+      letter-spacing: -0.02em;
+    }
+    .sidebar-brand span { color: var(--accent-green); }
+    .nav-section {
+      padding: 10px 0 4px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #8b939e;
+      padding-left: 16px;
+    }
+    .nav-item {
+      display: block;
+      padding: 10px 16px;
+      color: #cfd4dc;
+      text-decoration: none;
+      border-left: 3px solid transparent;
+      cursor: pointer;
+    }
+    .nav-item:hover { background: var(--sidebar-hover); }
+    .nav-item.active {
+      background: var(--sidebar-active);
+      border-left-color: var(--accent-green);
+      color: #fff;
+    }
+    .main-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .topbar {
+      background: var(--card-bg);
+      border-bottom: 1px solid var(--header-border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .breadcrumb { font-size: 12px; color: var(--muted); }
+    .breadcrumb strong { color: var(--text); font-weight: 500; }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .toolbar label { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    .toolbar select {
+      font-family: inherit;
+      font-size: 12px;
+      padding: 6px 8px;
+      border-radius: 3px;
+      border: 1px solid #c5ccd6;
+      min-width: 140px;
+    }
+    .btn {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 3px;
+      border: 1px solid #c5ccd6;
+      background: linear-gradient(#fff, #f2f4f7);
+      cursor: pointer;
+      color: var(--text);
+    }
+    .btn:hover { background: #e8ecf1; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(#00b050, #009944);
+      border-color: #008038;
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: linear-gradient(#00c058, #00a14c); }
+    .btn-danger {
+      background: linear-gradient(#f8f9fa, #e9ecef);
+      border-color: #dc3545;
+      color: #c82333;
+    }
+    .content { padding: 16px 20px 32px; flex: 1; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--card-bg);
+      border: 1px solid #d9dee6;
+      border-radius: 2px;
+      margin-bottom: 12px;
+    }
+    .panel-head {
+      padding: 10px 14px;
+      border-bottom: 1px solid #e4e8ee;
+      font-weight: 600;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .panel-hint { font-size: 12px; color: var(--muted); font-weight: 400; padding: 10px 14px 0; }
+    .scan-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 12px 14px;
+      background: #f8f9fb;
+      border-bottom: 1px solid #e4e8ee;
+    }
+    .scan-meta strong { color: var(--text); }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .filters label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+    .sev-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .sev-critical { background: var(--critical); }
+    .sev-high { background: var(--high); }
+    .sev-medium { background: var(--medium); }
+    .sev-low { background: var(--low); }
+    .sev-info { background: var(--info); }
+    table.data-table, table.vuln-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .data-table th, .vuln-table th {
+      text-align: left;
+      padding: 8px 10px;
+      background: #f0f2f6;
+      border-bottom: 1px solid #d9dee6;
+      font-weight: 600;
+    }
+    .vuln-table th { cursor: pointer; user-select: none; }
+    .vuln-table th:hover { background: #e6e9ef; }
+    .data-table td, .vuln-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #eceff3;
+      vertical-align: top;
+    }
+    .data-table tr:nth-child(even) td, .vuln-table tr:nth-child(even) td { background: #fafbfc; }
+    .data-table tr:hover td, .vuln-table tr:hover td { background: #f0f7ff; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 2px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: capitalize;
+    }
+    .badge-critical { background: #fde8e6; color: var(--critical); }
+    .badge-high { background: #fef2e8; color: var(--high); }
+    .badge-medium { background: #fef8e8; color: #b77900; }
+    .badge-low { background: #e8f4fc; color: var(--low); }
+    .badge-info { background: #eef0f1; color: var(--info); }
+    .mono { font-family: ui-monospace, monospace; font-size: 11px; }
+    .expand-row td { background: #f4f8fc !important; border-bottom: 1px solid #d9dee6; }
+    .detail { padding: 10px 12px 14px; font-size: 12px; line-height: 1.55; }
+    .detail h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.04em; }
+    .detail p { margin: 0 0 10px; color: #2c3e50; }
+    .detail pre {
+      margin: 0;
+      padding: 10px;
+      background: #fff;
+      border: 1px solid #e4e8ee;
+      border-radius: 2px;
+      overflow-x: auto;
+      font-size: 11px;
+    }
+    .err-box {
+      margin: 12px 14px;
+      padding: 10px;
+      background: #fdecea;
+      border: 1px solid #f5c6cb;
+      color: #721c24;
+      font-size: 12px;
+      white-space: pre-wrap;
+    }
+    .ok-box {
+      margin: 12px 14px;
+      padding: 10px;
+      background: #e8f5e9;
+      border: 1px solid #c8e6c9;
+      color: #1b5e20;
+      font-size: 12px;
+    }
+    .empty-state {
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .footer-note {
+      padding: 12px 20px;
+      font-size: 11px;
+      color: var(--muted);
+      border-top: 1px solid var(--header-border);
+      background: var(--card-bg);
+    }
+    .sort-ind { opacity: 0.4; font-size: 10px; }
+    .template-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 12px;
+      padding: 14px;
+    }
+    .template-card {
+      border: 1px solid #d9dee6;
+      border-radius: 4px;
+      padding: 12px;
+      background: #fafbfc;
+    }
+    .template-card h3 { margin: 0 0 6px; font-size: 14px; }
+    .template-card p { margin: 0 0 10px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .template-meta { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+    .policy-form { padding: 14px; max-width: 480px; }
+    .policy-form label { display: block; margin-bottom: 14px; font-size: 12px; color: var(--text); }
+    .policy-form input[type="text"],
+    .policy-form input[type="number"],
+    .policy-form select {
+      width: 100%;
+      margin-top: 4px;
+      padding: 8px;
+      font-family: inherit;
+      font-size: 12px;
+      border: 1px solid #c5ccd6;
+      border-radius: 3px;
+    }
+    .policy-form input[type="checkbox"] { width: auto; margin-right: 8px; }
+    .muted { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="sidebar-brand">Host<span>Scan</span> Console</div>
+      <div class="nav-section">Scans</div>
+      <a class="nav-item active" data-view="results" href="#">Scan results</a>
+      <a class="nav-item" data-view="history" href="#">My Scans</a>
+      <a class="nav-item" data-view="templates" href="#">Scan Templates</a>
+      <div class="nav-section">Resources</div>
+      <a class="nav-item" data-view="families" href="#">Plugin families</a>
+      <a class="nav-item" data-view="nvd" href="#">CVE / NVD</a>
+      <a class="nav-item" data-view="policies" href="#">Policies</a>
+    </aside>
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="breadcrumb" id="breadcrumb-bar">
+          Console / <strong id="crumb-title">Scan results</strong>
+        </div>
+        <div class="toolbar">
+          <label>Template
+            <select id="template-select"></select>
+          </label>
+          <button type="button" class="btn btn-primary" id="btn-launch">Launch</button>
+          <button type="button" class="btn" id="btn-export" disabled>Export JSON</button>
+        </div>
+      </header>
+      <div class="content">
+        <!-- Results -->
+        <div class="view active" id="view-results" data-title="Scan results">
+          <div class="panel">
+            <div class="panel-head">
+              <span>Vulnerabilities</span>
+              <div class="filters" id="filters">
+                <span>Show:</span>
+                <label><input type="checkbox" class="f-sev" value="critical" checked /> <span class="sev-dot sev-critical"></span> Critical</label>
+                <label><input type="checkbox" class="f-sev" value="high" checked /> <span class="sev-dot sev-high"></span> High</label>
+                <label><input type="checkbox" class="f-sev" value="medium" checked /> <span class="sev-dot sev-medium"></span> Medium</label>
+                <label><input type="checkbox" class="f-sev" value="low" checked /> <span class="sev-dot sev-low"></span> Low</label>
+                <label><input type="checkbox" class="f-sev" value="info" checked /> <span class="sev-dot sev-info"></span> Info</label>
+              </div>
+            </div>
+            <div class="scan-meta" id="scan-meta">
+              <span class="empty-state" style="padding:0;">Run <strong>Launch</strong> to run the selected template against this host.</span>
+            </div>
+            <div id="errors"></div>
+            <div style="overflow-x: auto;">
+              <table class="vuln-table" id="vuln-table" style="display: none;">
+                <thead>
+                  <tr>
+                    <th data-sort="plugin_id">Plugin ID <span class="sort-ind">▼</span></th>
+                    <th data-sort="severity">Severity</th>
+                    <th data-sort="title">Name</th>
+                    <th data-sort="plugin_family">Family</th>
+                    <th data-sort="cvss_base_estimate">CVSS (est.)</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody"></tbody>
+              </table>
+            </div>
+            <div class="empty-state" id="table-empty">No scan results yet.</div>
+          </div>
+        </div>
+
+        <!-- History -->
+        <div class="view" id="view-history" data-title="My Scans">
+          <div class="panel">
+            <div class="panel-head">
+              <span>Saved scans</span>
+              <button type="button" class="btn" id="btn-refresh-history">Refresh</button>
+            </div>
+            <p class="panel-hint">Stored under your XDG data directory (<code>~/.local/share/hostscan</code>). Oldest scans are removed when the limit is exceeded.</p>
+            <div style="overflow-x: auto;">
+              <table class="data-table" id="history-table">
+                <thead>
+                  <tr>
+                    <th>Started (UTC)</th>
+                    <th>Template</th>
+                    <th>Host</th>
+                    <th>Duration</th>
+                    <th>Findings</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="history-body"></tbody>
+              </table>
+            </div>
+            <div class="empty-state" id="history-empty">No saved scans yet. Launch a scan with persistence enabled (default).</div>
+          </div>
+        </div>
+
+        <!-- Templates -->
+        <div class="view" id="view-templates" data-title="Scan Templates">
+          <div class="panel">
+            <div class="panel-head">Built-in templates</div>
+            <p class="panel-hint">Each template enables a subset of scanner modules. Choose one in the toolbar, or click <strong>Use template</strong> below.</p>
+            <div class="template-grid" id="template-cards"></div>
+          </div>
+        </div>
+
+        <!-- Families -->
+        <div class="view" id="view-families" data-title="Plugin families">
+          <div class="panel">
+            <div class="panel-head">Plugin families (local modules)</div>
+            <div style="overflow-x: auto;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Family</th>
+                    <th>Module key</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody id="families-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- NVD / CVE -->
+        <div class="view" id="view-nvd" data-title="CVE / NVD">
+          <div class="panel">
+            <div class="panel-head">National Vulnerability Database (NIST)</div>
+            <p class="panel-hint" id="nvd-status-line">
+              Live CVE records and official CVSS from <a href="https://nvd.nist.gov/" target="_blank" rel="noopener">NVD</a>.
+              Requires outbound HTTPS. Respect NVD rate limits; optional <code>NVD_API_KEY</code> for higher throughput.
+            </p>
+            <div class="policy-form" style="max-width: 720px;">
+              <label>Lookup by CVE ID
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px;">
+                  <input type="text" id="nvd-cve-input" placeholder="CVE-2024-6387" style="flex: 1; min-width: 200px;" />
+                  <button type="button" class="btn btn-primary" id="nvd-btn-lookup">Lookup</button>
+                </div>
+              </label>
+              <label style="margin-top: 16px;">Keyword search (NVD)
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px;">
+                  <input type="text" id="nvd-kw-input" placeholder="e.g. openssl, openssh" style="flex: 1; min-width: 200px;" />
+                  <button type="button" class="btn" id="nvd-btn-search">Search</button>
+                </div>
+              </label>
+            </div>
+            <div id="nvd-error"></div>
+            <div id="nvd-detail" style="padding: 14px; display: none;"></div>
+            <div style="overflow-x: auto; padding: 0 14px 14px; display: none;" id="nvd-search-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>CVE ID</th>
+                    <th>CVSS</th>
+                    <th>Severity</th>
+                    <th>Description</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="nvd-search-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Policies -->
+        <div class="view" id="view-policies" data-title="Policies">
+          <div class="panel">
+            <div class="panel-head">Scan policy</div>
+            <form class="policy-form" id="policy-form">
+              <label>Port scan bind address
+                <input type="text" name="port_scan_host" id="pf-host" placeholder="127.0.0.1" />
+                <span class="muted">TCP connect probe target for the port scanner module.</span>
+              </label>
+              <label><input type="checkbox" name="include_info_severity" id="pf-info" /> Include informational findings in results</label>
+              <label>Maximum scans to keep on disk
+                <input type="number" name="max_history" id="pf-max" min="1" max="500" />
+              </label>
+              <label>Default template
+                <select name="default_template" id="pf-default"></select>
+              </label>
+              <button type="submit" class="btn btn-primary">Save policy</button>
+              <span class="muted" id="policy-msg"></span>
+            </form>
+          </div>
+        </div>
+      </div>
+      <footer class="footer-note">
+        Local scanner for your machine — not affiliated with commercial vulnerability products.
+        Table CVSS (est.) uses local severity mapping; use <strong>CVE / NVD</strong> for official NIST scores.
+      </footer>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const order = ["critical", "high", "medium", "low", "info"];
+      let lastData = null;
+      let sortKey = "plugin_id";
+      let sortDir = 1;
+      let templatesList = [];
+
+      const titles = {
+        results: "Scan results",
+        history: "My Scans",
+        templates: "Scan Templates",
+        families: "Plugin families",
+        nvd: "CVE / NVD",
+        policies: "Policies"
+      };
+
+      function esc(s) {
+        return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+      }
+
+      function badgeClass(s) {
+        return "badge badge-" + s;
+      }
+
+      function switchView(name) {
+        document.querySelectorAll(".view").forEach(function (v) {
+          v.classList.toggle("active", v.id === "view-" + name);
+        });
+        document.querySelectorAll(".nav-item").forEach(function (n) {
+          n.classList.toggle("active", n.getAttribute("data-view") === name);
+        });
+        document.getElementById("crumb-title").textContent = titles[name] || name;
+      }
+
+      document.querySelectorAll(".nav-item").forEach(function (el) {
+        el.addEventListener("click", function (e) {
+          e.preventDefault();
+          switchView(el.getAttribute("data-view"));
+        });
+      });
+
+      function fillTemplateSelects() {
+        const sel = document.getElementById("template-select");
+        const pf = document.getElementById("pf-default");
+        sel.innerHTML = "";
+        pf.innerHTML = "";
+        templatesList.forEach(function (t) {
+          const o = document.createElement("option");
+          o.value = t.id;
+          o.textContent = t.name;
+          sel.appendChild(o.cloneNode(true));
+          pf.appendChild(o);
+        });
+      }
+
+      async function loadTemplates() {
+        const r = await fetch("/api/templates");
+        templatesList = await r.json();
+        fillTemplateSelects();
+        const grid = document.getElementById("template-cards");
+        grid.innerHTML = "";
+        templatesList.forEach(function (t) {
+          const div = document.createElement("div");
+          div.className = "template-card";
+          div.innerHTML =
+            "<h3>" + esc(t.name) + "</h3>" +
+            "<p>" + esc(t.description) + "</p>" +
+            "<div class=\"template-meta\">Modules: " + esc(t.scanners.join(", ")) + " · Estimated: " + esc(t.estimated_duration) + "</div>" +
+            "<button type=\"button\" class=\"btn btn-primary use-template\" data-id=\"" + esc(t.id) + "\">Use template</button>";
+          grid.appendChild(div);
+        });
+        grid.querySelectorAll(".use-template").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            document.getElementById("template-select").value = btn.getAttribute("data-id");
+            switchView("results");
+          });
+        });
+      }
+
+      async function loadFamilies() {
+        const r = await fetch("/api/families");
+        const rows = await r.json();
+        const tb = document.getElementById("families-body");
+        tb.innerHTML = rows.map(function (f) {
+          return "<tr><td><strong>" + esc(f.name) + "</strong></td><td class=\"mono\">" + esc(f.scanner_key) + "</td><td>" + esc(f.description) + "</td></tr>";
+        }).join("");
+      }
+
+      async function loadPolicy() {
+        const r = await fetch("/api/policy");
+        const p = await r.json();
+        document.getElementById("pf-host").value = p.port_scan_host;
+        document.getElementById("pf-info").checked = p.include_info_severity;
+        document.getElementById("pf-max").value = p.max_history;
+        fillTemplateSelects();
+        document.getElementById("template-select").value = p.default_template;
+        document.getElementById("pf-default").value = p.default_template;
+      }
+
+      document.getElementById("policy-form").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const msg = document.getElementById("policy-msg");
+        msg.textContent = "";
+        const body = {
+          port_scan_host: document.getElementById("pf-host").value.trim() || "127.0.0.1",
+          include_info_severity: document.getElementById("pf-info").checked,
+          max_history: parseInt(document.getElementById("pf-max").value, 10) || 50,
+          default_template: document.getElementById("pf-default").value
+        };
+        try {
+          const r = await fetch("/api/policy", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+          });
+          if (!r.ok) throw new Error("Save failed");
+          await loadPolicy();
+          document.getElementById("template-select").value = body.default_template;
+          msg.textContent = "Saved.";
+          setTimeout(function () { msg.textContent = ""; }, 2500);
+        } catch (err) {
+          msg.textContent = "Error saving.";
+        }
+      });
+
+      async function loadHistory() {
+        const r = await fetch("/api/scans");
+        const list = await r.json();
+        const tb = document.getElementById("history-body");
+        const empty = document.getElementById("history-empty");
+        const table = document.getElementById("history-table");
+        if (!list.length) {
+          tb.innerHTML = "";
+          empty.style.display = "block";
+          table.style.display = "none";
+          return;
+        }
+        empty.style.display = "none";
+        table.style.display = "table";
+        tb.innerHTML = list.map(function (row) {
+          return "<tr data-id=\"" + esc(row.id) + "\">" +
+            "<td class=\"mono\">" + esc(row.created_at) + "</td>" +
+            "<td>" + esc(row.template_id) + "</td>" +
+            "<td>" + esc(row.host) + "</td>" +
+            "<td>" + esc(String(row.scan_duration_ms)) + " ms</td>" +
+            "<td>" + esc(String(row.summary.total)) + "</td>" +
+            "<td><button type=\"button\" class=\"btn open-scan\" data-id=\"" + esc(row.id) + "\">Open</button> " +
+            "<button type=\"button\" class=\"btn btn-danger del-scan\" data-id=\"" + esc(row.id) + "\">Delete</button></td></tr>";
+        }).join("");
+        tb.querySelectorAll(".open-scan").forEach(function (b) {
+          b.addEventListener("click", async function () {
+            const id = b.getAttribute("data-id");
+            const r2 = await fetch("/api/scans/" + encodeURIComponent(id));
+            if (!r2.ok) return;
+            lastData = await r2.json();
+            renderMeta(lastData);
+            renderTable();
+            document.getElementById("btn-export").disabled = false;
+            switchView("results");
+          });
+        });
+        tb.querySelectorAll(".del-scan").forEach(function (b) {
+          b.addEventListener("click", async function () {
+            if (!confirm("Delete this scan from disk?")) return;
+            const id = b.getAttribute("data-id");
+            await fetch("/api/scans/" + encodeURIComponent(id), { method: "DELETE" });
+            loadHistory();
+          });
+        });
+      }
+
+      document.getElementById("btn-refresh-history").addEventListener("click", loadHistory);
+
+      function renderMeta(data) {
+        const el = document.getElementById("scan-meta");
+        if (!data) {
+          el.innerHTML = "<span>Run <strong>Launch</strong> to run the selected template against this host.</span>";
+          return;
+        }
+        const s = data.summary;
+        const parts = [
+          "<span>Target: <strong>" + esc(data.host) + "</strong></span>",
+          "<span>Template: <strong>" + esc(data.template_id || "—") + "</strong></span>",
+          "<span>Duration: <strong>" + esc(String(data.scan_duration_ms)) + " ms</strong></span>",
+          "<span>Total: <strong>" + s.total + "</strong></span>"
+        ];
+        if (data.scan_id) {
+          parts.push("<span class=\"mono\">Scan id: " + esc(data.scan_id) + "</span>");
+        }
+        order.forEach(function (k) {
+          const c = s.by_severity[k] || 0;
+          if (c) parts.push("<span><span class=\"" + badgeClass(k) + "\">" + k + "</span> " + c + "</span>");
+        });
+        el.innerHTML = parts.join("");
+      }
+
+      function visibleFindings() {
+        if (!lastData) return [];
+        const checks = {};
+        document.querySelectorAll(".f-sev").forEach(function (cb) {
+          checks[cb.value] = cb.checked;
+        });
+        return lastData.findings.filter(function (f) {
+          return checks[f.severity] !== false;
+        });
+      }
+
+      function cmp(a, b, key) {
+        const va = a[key];
+        const vb = b[key];
+        if (typeof va === "number" && typeof vb === "number") return (va - vb) * sortDir;
+        return String(va).localeCompare(String(vb)) * sortDir;
+      }
+
+      function renderTable() {
+        const tbody = document.getElementById("tbody");
+        const table = document.getElementById("vuln-table");
+        const empty = document.getElementById("table-empty");
+        tbody.innerHTML = "";
+        document.querySelectorAll(".expand-row").forEach(function (n) { n.remove(); });
+        if (!lastData || !lastData.findings.length) {
+          table.style.display = "none";
+          empty.style.display = "block";
+          empty.textContent = lastData ? "No findings returned." : "No scan results yet.";
+          return;
+        }
+        empty.style.display = "none";
+        table.style.display = "table";
+        const rows = visibleFindings().slice();
+        rows.sort(function (a, b) { return cmp(a, b, sortKey); });
+        rows.forEach(function (f) {
+          const tr = document.createElement("tr");
+          tr.innerHTML =
+            "<td class=\"mono\">" + esc(f.plugin_id) + "</td>" +
+            "<td><span class=\"" + badgeClass(f.severity) + "\">" + esc(f.severity) + "</span></td>" +
+            "<td>" + esc(f.title) + "</td>" +
+            "<td>" + esc(f.plugin_family) + "</td>" +
+            "<td class=\"mono\">" + (f.cvss_base_estimate != null ? esc(String(f.cvss_base_estimate)) : "—") + "</td>";
+          tr.style.cursor = "pointer";
+          tr.addEventListener("click", function () { toggleDetail(f, tr); });
+          tbody.appendChild(tr);
+        });
+      }
+
+      function toggleDetail(f, tr) {
+        const next = tr.nextElementSibling;
+        if (next && next.classList.contains("expand-row")) {
+          next.remove();
+          return;
+        }
+        const detail = document.createElement("tr");
+        detail.className = "expand-row";
+        const td = document.createElement("td");
+        td.colSpan = 5;
+        td.className = "detail";
+        const ev = f.evidence && Object.keys(f.evidence).length
+          ? "<pre>" + esc(JSON.stringify(f.evidence, null, 2)) + "</pre>"
+          : "<p><em>No structured evidence.</em></p>";
+        td.innerHTML =
+          "<h4>Synopsis</h4><p>" + esc(f.description) + "</p>" +
+          "<h4>Solution</h4><p>" + esc(f.remediation || "See synopsis.") + "</p>" +
+          "<h4>Evidence</h4>" + ev +
+          "<p class=\"mono\" style=\"color:#5c6b7d;margin-top:8px;\">Internal id: " + esc(f.id) +
+          (f.scanner ? " · module: " + esc(f.scanner) : "") + "</p>";
+        detail.appendChild(td);
+        tr.parentNode.insertBefore(detail, tr.nextSibling);
+      }
+
+      document.querySelectorAll(".vuln-table th[data-sort]").forEach(function (th) {
+        th.addEventListener("click", function () {
+          const k = th.getAttribute("data-sort");
+          if (k === sortKey) sortDir *= -1;
+          else {
+            sortKey = k;
+            sortDir = k === "plugin_id" || k === "cvss_base_estimate" ? -1 : 1;
+          }
+          renderTable();
+        });
+      });
+
+      document.getElementById("filters").addEventListener("change", function () {
+        renderTable();
+      });
+
+      document.getElementById("btn-export").addEventListener("click", function () {
+        if (!lastData) return;
+        const blob = new Blob([JSON.stringify(lastData, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "hostscan-report.json";
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      function apiErrDetail(err) {
+        if (typeof err.detail === "string") return err.detail;
+        if (Array.isArray(err.detail)) return err.detail.map(function (x) { return x.msg || JSON.stringify(x); }).join("; ");
+        return JSON.stringify(err.detail || err);
+      }
+
+      function renderNvdDetail(d) {
+        const el = document.getElementById("nvd-detail");
+        el.style.display = "block";
+        const cv = d.cvss;
+        const cvssHtml = cv
+          ? "<p><strong>CVSS " + esc(cv.version) + ":</strong> " + esc(String(cv.base_score)) + " (" + esc(cv.base_severity) + ")</p>" +
+            "<p class=\"mono\" style=\"font-size:11px;word-break:break-all;\">" + esc(cv.vector_string) + "</p>"
+          : "<p><em>No CVSS vector in NVD for this record (or not yet analyzed).</em></p>";
+        const refs = (d.references || []).slice(0, 16).map(function (u) {
+          return "<li><a href=\"" + esc(u) + "\" target=\"_blank\" rel=\"noopener\">" + esc(u) + "</a></li>";
+        }).join("");
+        el.innerHTML =
+          "<div style=\"border:1px solid #d9dee6;border-radius:4px;padding:12px;background:#fafbfc;\">" +
+          "<h3 style=\"margin:0 0 8px;font-size:15px;\">" + esc(d.cve_id) + "</h3>" +
+          "<p class=\"muted\" style=\"margin:0 0 8px;\">Published: " + esc(d.published || "—") + " · Modified: " + esc(d.last_modified || "—") + "</p>" +
+          cvssHtml +
+          "<h4 style=\"font-size:12px;margin:12px 0 6px;\">Description</h4><p style=\"line-height:1.5;\">" + esc(d.description) + "</p>" +
+          (refs ? "<h4 style=\"font-size:12px;margin:12px 0 6px;\">References</h4><ul style=\"margin:0;padding-left:18px;font-size:12px;\">" + refs + "</ul>" : "") +
+          "</div>";
+      }
+
+      async function loadNvdStatus() {
+        try {
+          const r = await fetch("/api/nvd/status");
+          const s = await r.json();
+          const line = document.getElementById("nvd-status-line");
+          if (line) {
+            line.innerHTML =
+              "Live CVE records and official CVSS from <a href=\"https://nvd.nist.gov/\" target=\"_blank\" rel=\"noopener\">NVD</a>. " +
+              (s.has_api_key ? "<strong>API key:</strong> set (higher rate limits). " : "<strong>API key:</strong> not set — lower rate limits; optional <code>NVD_API_KEY</code>. ") +
+              esc(s.note || "");
+          }
+        } catch (e) { /* ignore */ }
+      }
+
+      async function nvdLookup() {
+        document.getElementById("nvd-error").innerHTML = "";
+        const raw = document.getElementById("nvd-cve-input").value.trim();
+        if (!raw) return;
+        try {
+          const r = await fetch("/api/nvd/cve/" + encodeURIComponent(raw));
+          const data = await r.json().catch(function () { return {}; });
+          if (!r.ok) throw new Error(apiErrDetail(data));
+          renderNvdDetail(data);
+          document.getElementById("nvd-search-wrap").style.display = "none";
+        } catch (e) {
+          document.getElementById("nvd-detail").style.display = "none";
+          document.getElementById("nvd-error").innerHTML = "<div class=\"err-box\">" + esc(String(e.message || e)) + "</div>";
+        }
+      }
+
+      async function nvdSearch() {
+        document.getElementById("nvd-error").innerHTML = "";
+        const q = document.getElementById("nvd-kw-input").value.trim();
+        if (q.length < 2) return;
+        try {
+          const r = await fetch("/api/nvd/search?q=" + encodeURIComponent(q) + "&limit=25");
+          const data = await r.json().catch(function () { return {}; });
+          if (!r.ok) throw new Error(apiErrDetail(data));
+          const rows = Array.isArray(data) ? data : [];
+          const tb = document.getElementById("nvd-search-body");
+          const wrap = document.getElementById("nvd-search-wrap");
+          document.getElementById("nvd-detail").style.display = "none";
+          if (!rows.length) {
+            wrap.style.display = "none";
+            document.getElementById("nvd-error").innerHTML = "<div class=\"ok-box\">No results.</div>";
+            return;
+          }
+          wrap.style.display = "block";
+          tb.innerHTML = rows.map(function (row) {
+            return "<tr><td class=\"mono\"><strong>" + esc(row.cve_id) + "</strong></td>" +
+              "<td>" + (row.base_score != null ? esc(String(row.base_score)) : "—") + "</td>" +
+              "<td>" + esc(row.severity || "—") + "</td>" +
+              "<td>" + esc(row.description) + "</td>" +
+              "<td><button type=\"button\" class=\"btn nvd-open\" data-id=\"" + esc(row.cve_id) + "\">Open</button></td></tr>";
+          }).join("");
+          tb.querySelectorAll(".nvd-open").forEach(function (b) {
+            b.addEventListener("click", function () {
+              document.getElementById("nvd-cve-input").value = b.getAttribute("data-id");
+              nvdLookup();
+            });
+          });
+        } catch (e) {
+          document.getElementById("nvd-error").innerHTML = "<div class=\"err-box\">" + esc(String(e)) + "</div>";
+        }
+      }
+
+      document.getElementById("nvd-btn-lookup").addEventListener("click", nvdLookup);
+      document.getElementById("nvd-btn-search").addEventListener("click", nvdSearch);
+      document.getElementById("nvd-cve-input").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") nvdLookup();
+      });
+      document.getElementById("nvd-kw-input").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") nvdSearch();
+      });
+
+      async function launch() {
+        const btn = document.getElementById("btn-launch");
+        const exp = document.getElementById("btn-export");
+        const tmpl = document.getElementById("template-select").value;
+        btn.disabled = true;
+        document.getElementById("errors").innerHTML = "";
+        try {
+          const r = await fetch("/api/scan", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ template: tmpl, persist: true })
+          });
+          if (!r.ok) throw new Error("Scan failed");
+          const data = await r.json();
+          lastData = data;
+          renderMeta(data);
+          renderTable();
+          exp.disabled = false;
+          switchView("results");
+          if (data.errors && data.errors.length) {
+            document.getElementById("errors").innerHTML =
+              "<div class=\"err-box\">" + data.errors.map(function (e) { return esc(e); }).join("\n---\n") + "</div>";
+          }
+          loadHistory();
+        } catch (e) {
+          document.getElementById("errors").innerHTML =
+            "<div class=\"err-box\">Request failed: " + esc(String(e)) + "</div>";
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      document.getElementById("btn-launch").addEventListener("click", launch);
+
+      async function boot() {
+        await loadTemplates();
+        await loadPolicy();
+        await loadFamilies();
+        await loadHistory();
+        await loadNvdStatus();
+        renderMeta(null);
+        renderTable();
+      }
+      boot();
+    })();
+  </script>
+</body>
+</html>
