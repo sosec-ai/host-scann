@@ -21,6 +21,7 @@ _MIN_INTERVAL_NO_KEY = 6.5
 _MIN_INTERVAL_WITH_KEY = 0.65
 
 CVE_ID_RE = re.compile(r"^CVE-\d{4}-\d{4,}$", re.IGNORECASE)
+CVE_EXTRACT_RE = re.compile(r"CVE-\d{4}-\d{4,}", re.IGNORECASE)
 
 
 class NvdError(Exception):
@@ -32,6 +33,22 @@ def _normalize_cve_id(raw: str) -> str:
     if not CVE_ID_RE.match(s):
         raise NvdError("Invalid CVE ID format (expected CVE-YYYY-NNNN+).")
     return s
+
+
+def extract_cve_ids(text: str) -> list[str]:
+    """Extract unique CVE IDs from text content."""
+    if not text:
+        return []
+    found = CVE_EXTRACT_RE.findall(text)
+    # Normalize to uppercase and deduplicate while preserving order
+    seen: set[str] = set()
+    result: list[str] = []
+    for cve in found:
+        normalized = cve.upper()
+        if normalized not in seen:
+            seen.add(normalized)
+            result.append(normalized)
+    return result
 
 
 def _pick_primary_cvss(metrics: dict[str, Any] | None) -> CvssVector | None:

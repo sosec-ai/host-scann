@@ -9,8 +9,18 @@ TEMPLATE_DEFINITIONS: list[dict[str, Any]] = [
     {
         "id": "full",
         "name": "Full audit",
-        "description": "All local modules: TCP port probes, listening services, SSH/filesystem hints, kernel/sysctl posture.",
-        "scanners": ["network_ports", "listeners", "hardening", "system_posture"],
+        "description": "All local modules: TCP port probes, listening services, SSH/hardening, kernel posture, software inventory, and authentication audit.",
+        "scanners": [
+            "network_ports",
+            "listeners",
+            "hardening",
+            "system_posture",
+            "software_inventory",
+            "auth_audit",
+            "boot_kernel_audit",
+            "storage_audit",
+            "logging_audit",
+        ],
         "estimated_duration": "Medium",
     },
     {
@@ -30,9 +40,23 @@ TEMPLATE_DEFINITIONS: list[dict[str, Any]] = [
     {
         "id": "compliance",
         "name": "Host hardening",
-        "description": "SSH configuration readable by user, filesystem paths, sysctl-style checks.",
-        "scanners": ["hardening", "system_posture"],
+        "description": "SSH configuration, authentication policies, boot hardening, storage mount options, and logging status.",
+        "scanners": [
+            "hardening",
+            "system_posture",
+            "auth_audit",
+            "boot_kernel_audit",
+            "storage_audit",
+            "logging_audit",
+        ],
         "estimated_duration": "Medium",
+    },
+    {
+        "id": "software",
+        "name": "Software inventory",
+        "description": "Detect installed packages and query OSV for known vulnerabilities (CVEs).",
+        "scanners": ["software_inventory"],
+        "estimated_duration": "Slow",
     },
 ]
 
@@ -60,6 +84,36 @@ PLUGIN_FAMILIES: list[dict[str, Any]] = [
         "name": "Misc.",
         "scanner_key": "system_posture",
         "description": "Kernel/sysctl-style reads, firewall CLI presence, optional UFW status.",
+    },
+    {
+        "id": "software_inventory",
+        "name": "Software inventory",
+        "scanner_key": "software_inventory",
+        "description": "Detects installed packages (dpkg/rpm) and queries OSV for known CVEs.",
+    },
+    {
+        "id": "authentication",
+        "name": "Authentication",
+        "scanner_key": "auth_audit",
+        "description": "Audits user accounts (UID 0), password aging policies, and default umask settings.",
+    },
+    {
+        "id": "kernel_boot",
+        "name": "Kernel/Boot",
+        "scanner_key": "boot_kernel_audit",
+        "description": "Audits boot loader permissions, kernel logging (dmesg), and panic/resilience settings.",
+    },
+    {
+        "id": "storage",
+        "name": "Storage",
+        "scanner_key": "storage_audit",
+        "description": "Audits mount options (noexec, nosuid) and partition layout for sensitive paths.",
+    },
+    {
+        "id": "logging_audit",
+        "name": "Logging/Audit",
+        "scanner_key": "logging_audit",
+        "description": "Audits central logging services (rsyslog, journald) and the Linux Auditing System (auditd).",
     },
 ]
 

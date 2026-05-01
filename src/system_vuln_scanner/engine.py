@@ -12,18 +12,34 @@ from typing import Any
 
 from .catalog import TEMPLATE_DEFINITIONS
 from .models import Finding, ScanResult, ScanSummary, Severity
-from .scanners import scan_hardening, scan_listeners, scan_network_ports, scan_system_posture
-from .storage import PolicyState
+from .nvd.client import extract_cve_ids
+from .scanners import (
+    scan_auth_audit,
+    scan_boot_kernel_audit,
+    scan_hardening,
+    scan_listeners,
+    scan_logging_audit,
+    scan_network_ports,
+    scan_software_inventory,
+    scan_storage_audit,
+    scan_system_posture,
+)
 
 _SCANNER_FAMILY: dict[str, str] = {
     "network_ports": "Port scanners",
     "listeners": "Service detection",
     "hardening": "Policy compliance",
     "system_posture": "Misc.",
+    "software_inventory": "Software inventory",
+    "auth_audit": "Authentication",
+    "boot_kernel_audit": "Kernel/Boot",
+    "storage_audit": "Storage",
+    "logging_audit": "Logging/Audit",
 }
 
 
 def _cvss_estimate(sev: Severity) -> float:
+    """Map severity level to estimated CVSS score."""
     return {
         Severity.CRITICAL: 9.8,
         Severity.HIGH: 7.5,
@@ -34,18 +50,24 @@ def _cvss_estimate(sev: Severity) -> float:
 
 
 def _enrich_finding(f: Finding) -> Finding:
-    pid = 100000 + (zlib.adler32(f.id.encode("utf-8")) % 899_999)
+    """Enrich a finding with plugin ID, family, CVSS estimate, and CVE IDs."""
+    pid = 100000 + zlib.adler32(f.id.encode("utf-8")) % 899_999
     fam = _SCANNER_FAMILY.get(f.scanner, "General")
+    # Extract CVE IDs from title and description
+    combined_text = f"{f.title} {f.description}"
+    cve_ids = extract_cve_ids(combined_text)
     return f.model_copy(
         update={
             "plugin_id": pid,
             "plugin_family": fam,
             "cvss_base_estimate": _cvss_estimate(f.severity),
+            "cve_ids": cve_ids,
         }
     )
 
 
 def _resolve_template(template_id: str) -> tuple[str, list[str]]:
+    """Resolve template ID to (template_id, scanner_keys) tuple."""
     for t in TEMPLATE_DEFINITIONS:
         if t["id"] == template_id:
             return template_id, list(t["scanners"])
@@ -54,6 +76,7 @@ def _resolve_template(template_id: str) -> tuple[str, list[str]]:
 
 
 def _run_one_scanner(key: str, policy: PolicyState) -> tuple[list[Finding], str | None]:
+    """Run a single scanner by key and return (findings, error)."""
     err: str | None = None
     findings: list[Finding] = []
     fn: Callable[..., list[Finding]]
@@ -67,6 +90,16 @@ def _run_one_scanner(key: str, policy: PolicyState) -> tuple[list[Finding], str 
         fn, kwargs = scan_hardening, {}
     elif key == "system_posture":
         fn, kwargs = scan_system_posture, {}
+    elif key == "software_inventory":
+        fn, kwargs = scan_software_inventory, {}
+    elif key == "auth_audit":
+        fn, kwargs = scan_auth_audit, {}
+    elif key == "boot_kernel_audit":
+        fn, kwargs = scan_boot_kernel_audit, {}
+    elif key == "storage_audit":
+        fn, kwargs = scan_storage_audit, {}
+    elif key == "logging_audit":
+        fn, kwargs = scan_logging_audit, {}
     else:
         return [], f"Unknown scanner key: {key}"
 
@@ -80,6 +113,7 @@ def _run_one_scanner(key: str, policy: PolicyState) -> tuple[list[Finding], str 
 
 
 def _filter_policy(result: ScanResult, policy: PolicyState) -> ScanResult:
+    """Filter findings based on policy (e.g., remove INFO severity)."""
     if policy.include_info_severity:
         return result
     kept = [f for f in result.findings if f.severity != Severity.INFO]
@@ -93,6 +127,7 @@ def _filter_policy(result: ScanResult, policy: PolicyState) -> ScanResult:
 
 
 def run_scan(template_id: str, policy: PolicyState) -> ScanResult:
+    """Run all scanners for the given template and return aggregated results."""
     tid, keys = _resolve_template(template_id)
     started = time.perf_counter()
     findings: list[Finding] = []
@@ -120,6 +155,7 @@ def run_scan(template_id: str, policy: PolicyState) -> ScanResult:
 
 
 def findings_by_severity(findings: list[Finding]) -> dict[str, list[Finding]]:
+    """Group findings by severity level (ordered: critical → info)."""
     order: list[Severity] = [
         Severity.CRITICAL,
         Severity.HIGH,
