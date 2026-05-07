@@ -1,2 +1,13 @@
-# Stakpak session files
-.stakpak/session*
+# Ignore the bulky zip file
+rich.zip
+
+# Ignore Python artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Ignore virtual environments
+venv/
+.env

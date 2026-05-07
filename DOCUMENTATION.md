@@ -547,7 +547,7 @@ From the original README roadmap (not yet implemented):
 ### "No module named system_vuln_scanner"
 ```bash
 # Solution: Set PYTHONPATH
-export PYTHONPATH=/home/zelalem/projects/system-vuln-scanner/src
+export PYTHONPATH=/path/to/project/src
 # Or activate venv and use editable install
 pip install -e .
 ```

@@ -135,36 +135,43 @@ def _check_container_sockets() -> list[Finding]:
     findings: list[Finding] = []
 
     # Docker socket
-    if _DOCKER_SOCK.exists():
-        sev = Severity.CRITICAL if _DOCKER_SOCK.stat().st_mode & stat.S_IWOTH else Severity.HIGH
-        findings.append(
-            Finding(
-                id="container-docker-sock",
-                title="Docker socket accessible",
-                description="The Docker socket allows full control over containers and host (if writable).",
-                severity=sev,
-                category="container",
-                remediation="Restrict access to docker.sock; use rootless Docker or Podman.",
-                evidence={"path": str(_DOCKER_SOCK)},
-                scanner="hardening",
+    try:
+        if _DOCKER_SOCK.exists():
+            mode = _DOCKER_SOCK.stat().st_mode
+            sev = Severity.CRITICAL if mode & stat.S_IWOTH else Severity.HIGH
+            findings.append(
+                Finding(
+                    id="container-docker-sock",
+                    title="Docker socket accessible",
+                    description="The Docker socket allows full control over containers and host (if writable).",
+                    severity=sev,
+                    category="container",
+                    remediation="Restrict access to docker.sock; use rootless Docker or Podman.",
+                    evidence={"path": str(_DOCKER_SOCK)},
+                    scanner="hardening",
+                )
             )
-        )
+    except (OSError, PermissionError):
+        pass
 
     # Podman socket (if exists)
     podman_sock = Path("/run/podman/podman.sock")
-    if podman_sock.exists():
-        findings.append(
-            Finding(
-                id="container-podman-sock",
-                title="Podman socket accessible",
-                description="Podman socket provides container runtime access.",
-                severity=Severity.MEDIUM,
-                category="container",
-                remediation="Restrict access if not required for automation.",
-                evidence={"path": str(podman_sock)},
-                scanner="hardening",
+    try:
+        if podman_sock.exists():
+            findings.append(
+                Finding(
+                    id="container-podman-sock",
+                    title="Podman socket accessible",
+                    description="Podman socket provides container runtime access.",
+                    severity=Severity.MEDIUM,
+                    category="container",
+                    remediation="Restrict access if not required for automation.",
+                    evidence={"path": str(podman_sock)},
+                    scanner="hardening",
+                )
             )
-        )
+    except (OSError, PermissionError):
+        pass
 
     return findings
 

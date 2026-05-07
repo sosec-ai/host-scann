@@ -216,6 +216,62 @@ def finalize_scan(scan_id: str, result: ScanResult):
         session.commit()
 
 
+def save_scan_result(
+    result: ScanResult, template_id: str, policy: PolicyState
+) -> ScanResult:
+    """Synchronously save a scan result to the database."""
+    scan_id = result.scan_id or str(uuid.uuid4())
+    result.scan_id = scan_id
+
+    with SessionLocal() as session:
+        record = ScanRecord(
+            id=scan_id,
+            template_id=template_id,
+            host=result.host,
+            status="completed",
+            scan_duration_ms=result.scan_duration_ms,
+            summary_data=result.summary.model_dump(),
+            errors=result.errors,
+        )
+        session.add(record)
+
+        # Add findings
+        for f in result.findings:
+            f_record = FindingRecord(
+                scan_id=scan_id,
+                finding_id=f.id,
+                title=f.title,
+                description=f.description,
+                severity=f.severity.value,
+                category=f.category,
+                remediation=f.remediation,
+                evidence=f.evidence,
+                scanner=f.scanner,
+                plugin_id=f.plugin_id,
+                plugin_family=f.plugin_family,
+                cvss_base_estimate=f.cvss_base_estimate,
+                cve_ids=f.cve_ids,
+                status=f.status,
+                notes=f.notes,
+            )
+            session.add(f_record)
+
+        _trim_history(session, policy.max_history)
+        session.commit()
+    return result
+
+
+def delete_scan(scan_id: str) -> bool:
+    """Delete a scan and its associated findings."""
+    with SessionLocal() as session:
+        r = session.get(ScanRecord, scan_id)
+        if not r:
+            return False
+        session.delete(r)
+        session.commit()
+        return True
+
+
 def _trim_history(session: Session, max_n: int):
     """Keep only the most recent max_n scans."""
     stmt = select(ScanRecord.id).order_by(ScanRecord.created_at.desc()).offset(max_n)

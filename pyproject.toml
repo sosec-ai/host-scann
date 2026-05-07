@@ -19,6 +19,9 @@ dependencies = [
 [project.scripts]
 hostscan = "system_vuln_scanner.__main__:main"
 
+[tool.hatch.build.targets.wheel]
+packages = ["src/system_vuln_scanner"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
